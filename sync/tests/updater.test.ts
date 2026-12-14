@@ -52,7 +52,7 @@ describe("plugin self-updater", () => {
           json: {},
         };
       }
-      if (param.url.includes("raw.githubusercontent.com/mbittu000/gsync/main/manifest.json")) {
+      if (param.url.includes("raw.githubusercontent.com/mbittu000/ob/main/sync/manifest.json")) {
         return {
           status: 200,
           headers: {},

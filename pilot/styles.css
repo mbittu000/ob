@@ -617,6 +617,11 @@ button.pilot-history-load {
   gap: 6px;
 }
 
+/* On desktop right sidebar, keep composer clear of Obsidian's floating status bar */
+body:not(.is-mobile) .mod-right-split .pilot-composer-wrap {
+  padding-bottom: 36px;
+}
+
 .pilot-typeahead {
   position: absolute;
   bottom: 100%;
@@ -678,6 +683,11 @@ button.pilot-history-load {
   scrollbar-width: none;
   gap: 6px;
   align-items: center;
+}
+
+body:not(.is-mobile) .pilot-chip-bar {
+  flex-wrap: wrap;
+  overflow-x: visible;
 }
 
 .pilot-chip-bar::-webkit-scrollbar {

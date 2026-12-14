@@ -411,7 +411,11 @@ export default class GitHubVaultSyncPlugin extends Plugin {
       new Notice(
         `Updating onsync from v${check.currentVersion} to v${check.latestVersion}...`
       );
-      const files = await downloadPluginFiles(check.assetUrls);
+      const files = await downloadPluginFiles(
+        check.assetUrls,
+        undefined,
+        check.zipUrl
+      );
       const pluginDir = this.manifest.dir ?? ".obsidian/plugins/onsync";
       const adapter = this.app.vault.adapter;
       if (!(await adapter.exists(pluginDir))) {

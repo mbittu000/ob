@@ -7,6 +7,7 @@ import {
   type DiscoveredRemoteSkill
 } from "../../skills/skillInstaller";
 import { openAddProviderModal, openConfigureProviderModal } from "./ProviderModals";
+import { UPDATE_REPO } from "../../updater";
 
 class ModelSuggestModal extends FuzzySuggestModal<ModelChoice> {
   constructor(
@@ -169,6 +170,29 @@ export class SettingsView {
           await this.plugin.saveSettings();
         });
       });
+
+    container.createEl("h3", { text: "Plugin Updates" });
+
+    new Setting(container)
+      .setName(`Update Go Pilot (current: v${this.plugin.manifest.version})`)
+      .setDesc(
+        `Check github.com/${UPDATE_REPO} for a newer version and install it automatically without manual unzipping.`
+      )
+      .addButton((btn) =>
+        btn
+          .setButtonText("Check & update")
+          .setCta()
+          .onClick(async () => {
+            btn.setDisabled(true);
+            btn.setButtonText("Checking...");
+            try {
+              await this.plugin.checkAndInstallUpdate(false);
+            } finally {
+              btn.setDisabled(false);
+              btn.setButtonText("Check & update");
+            }
+          })
+      );
   }
 
   private renderModels(container: HTMLElement): void {

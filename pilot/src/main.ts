@@ -1,4 +1,4 @@
-import { Plugin, addIcon, requestUrl } from "obsidian";
+import { Notice, Plugin, addIcon, requestUrl } from "obsidian";
 import { ToolRegistry } from "./agent/toolRegistry";
 import { LlmClient } from "./llm/client";
 import type { HttpTransport } from "./llm/types";
@@ -11,6 +11,7 @@ import { createTemplateTools } from "./tools/templateTools";
 import { createVaultTools } from "./tools/vaultTools";
 import { AgentView, PILOT_VIEW_TYPE } from "./ui/AgentView";
 import { PilotSettingsTab } from "./ui/SettingsTab";
+import { checkForPluginUpdate, downloadPluginFiles } from "./updater";
 
 interface PersistedData {
   settings?: Partial<PilotSettings>;
@@ -70,6 +71,14 @@ export default class ObsidianPilotPlugin extends Plugin {
       name: "Open Go Pilot in right panel",
       callback: () => {
         void this.activateRightPanelView();
+      }
+    });
+
+    this.addCommand({
+      id: "check-for-update",
+      name: "Check for plugin update",
+      callback: () => {
+        void this.checkAndInstallUpdate(false);
       }
     });
 
@@ -157,6 +166,62 @@ export default class ObsidianPilotPlugin extends Plugin {
         await this.historyStore.saveSession(session);
       }
       await this.saveData({ settings: this.settings });
+    }
+  }
+
+  async checkAndInstallUpdate(silentIfUpToDate = false): Promise<void> {
+    try {
+      const check = await checkForPluginUpdate(this.manifest.version);
+      if (!check.hasUpdate) {
+        if (!silentIfUpToDate) {
+          new Notice(`Go Pilot is up to date (v${check.currentVersion}).`);
+        }
+        return;
+      }
+
+      new Notice(`Updating Go Pilot from v${check.currentVersion} to v${check.latestVersion}...`);
+      const files = await downloadPluginFiles(check.zipUrl);
+      const pluginDir = this.manifest.dir ?? `.obsidian/plugins/${this.manifest.id}`;
+      const adapter = this.app.vault.adapter;
+      if (!(await adapter.exists(pluginDir))) {
+        await adapter.mkdir(pluginDir);
+      }
+
+      await Promise.all([
+        adapter.writeBinary(`${pluginDir}/manifest.json`, files.manifest),
+        adapter.writeBinary(`${pluginDir}/main.js`, files.mainJs),
+        adapter.writeBinary(`${pluginDir}/styles.css`, files.stylesCss)
+      ]);
+
+      new Notice(`Go Pilot updated to v${check.latestVersion}! Reloading plugin...`, 6000);
+
+      const pluginsManager = (
+        this.app as unknown as {
+          plugins?: {
+            disablePlugin?: (id: string) => Promise<void>;
+            enablePlugin?: (id: string) => Promise<void>;
+          };
+        }
+      ).plugins;
+
+      if (
+        pluginsManager &&
+        typeof pluginsManager.disablePlugin === "function" &&
+        typeof pluginsManager.enablePlugin === "function"
+      ) {
+        const pluginId = this.manifest.id;
+        window.setTimeout(async () => {
+          try {
+            await pluginsManager.disablePlugin!(pluginId);
+            await pluginsManager.enablePlugin!(pluginId);
+          } catch {
+            new Notice("Please restart Obsidian to finish loading the update.");
+          }
+        }, 250);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      new Notice(`Go Pilot update failed: ${msg}`);
     }
   }
 }
