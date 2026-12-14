@@ -1,0 +1,140 @@
+.gvs-status-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+.gvs-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  background-color: var(--text-muted);
+}
+
+.gvs-status-dot.is-idle {
+  background-color: var(--color-green);
+}
+
+.gvs-status-dot.is-syncing {
+  background-color: var(--color-yellow);
+  animation: gvs-pulse 1s infinite ease-in-out;
+}
+
+.gvs-status-dot.is-error {
+  background-color: var(--color-red);
+}
+
+@keyframes gvs-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+.gvs-account-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background-color: var(--background-secondary);
+  font-size: var(--font-ui-small);
+  margin-bottom: 12px;
+}
+
+.gvs-account-badge.is-ok {
+  color: var(--color-green);
+}
+
+.gvs-account-badge.is-err {
+  color: var(--color-red);
+}
+
+.gvs-modal-section {
+  margin-bottom: 14px;
+}
+
+.gvs-conflict-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background-color: var(--background-secondary);
+  font-size: var(--font-ui-small);
+  margin-bottom: 10px;
+}
+
+.gvs-diff-preview {
+  max-height: 280px;
+  overflow: auto;
+  padding: 10px;
+  border-radius: 6px;
+  background-color: var(--background-primary-alt);
+  border: 1px solid var(--background-modifier-border);
+  font-family: var(--font-monospace);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin-bottom: 14px;
+}
+
+.gvs-button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.gvs-history-list {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.gvs-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background-color: var(--background-secondary);
+}
+
+.gvs-history-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.gvs-history-msg {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gvs-history-sub {
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.gvs-status-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 14px;
+  padding: 10px;
+  border-radius: 6px;
+  background-color: var(--background-secondary);
+  margin-bottom: 14px;
+  font-size: var(--font-ui-small);
+}
+
+.gvs-status-label {
+  color: var(--text-muted);
+  font-weight: 500;
+}

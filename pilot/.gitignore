@@ -1,0 +1,4 @@
+node_modules/
+.test-dist/
+main.js
+data.json

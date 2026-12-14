@@ -1,0 +1,42 @@
+name: Release Plugins
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "pilot-v*"
+      - "sync-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build and package Go Pilot
+        working-directory: pilot
+        run: |
+          npm ci
+          npm test
+          npm run package
+
+      - name: Build and package onsync
+        working-directory: sync
+        run: |
+          npm ci
+          npm test
+          npm run package
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/go-pilot.zip
+            dist/onsync.zip
