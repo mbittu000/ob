@@ -1,6 +1,6 @@
 {
   "name": "onsync",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Cross-platform Obsidian vault sync via GitHub REST API — syncs notes, templates, attachments, community plugins, themes, snippets, and settings.",
   "main": "main.js",
   "scripts": {

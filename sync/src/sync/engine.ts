@@ -95,8 +95,8 @@ export class SyncEngine {
     const branch = settings.branch.trim() || "main";
 
     this.callbacks.onProgress?.("Scanning vault...");
-    const syncIgnoreText = await readSyncIgnore(this.adapter);
-    const ignore = IgnoreMatcher.fromSyncIgnoreText(
+    let syncIgnoreText = await readSyncIgnore(this.adapter);
+    let ignore = IgnoreMatcher.fromSyncIgnoreText(
       syncIgnoreText,
       settings.syncObsidianConfig
     );
@@ -128,6 +128,36 @@ export class SyncEngine {
         repo,
         baseTreeSha
       );
+
+      // On a fresh device/reinstall without a local .syncignore yet,
+      // apply the remote .syncignore before planning so ignored UI/theme files aren't pulled.
+      if (syncIgnoreText === null) {
+        const remoteIgnoreEntry = treeRes.entries.find(
+          (e) => e.path === ".syncignore"
+        );
+        if (remoteIgnoreEntry) {
+          try {
+            const bytes = await this.client.getBlob(
+              owner,
+              repo,
+              remoteIgnoreEntry.sha
+            );
+            syncIgnoreText = utf8Decode(bytes);
+            ignore = IgnoreMatcher.fromSyncIgnoreText(
+              syncIgnoreText,
+              settings.syncObsidianConfig
+            );
+            for (const path of Array.from(localFiles.keys())) {
+              if (ignore.isIgnored(path)) {
+                localFiles.delete(path);
+              }
+            }
+          } catch {
+            // Fall back to default ignore patterns if .syncignore fetch fails
+          }
+        }
+      }
+
       for (const entry of treeRes.entries) {
         if (!ignore.isIgnored(entry.path)) {
           remoteEntries.set(entry.path, entry);
