@@ -200,6 +200,7 @@ export default class ObsidianPilotPlugin extends Plugin {
       const pluginsManager = (
         this.app as unknown as {
           plugins?: {
+            manifests?: Record<string, { version?: string }>;
             loadManifests?: () => Promise<void>;
             disablePlugin?: (id: string) => Promise<void>;
             enablePlugin?: (id: string) => Promise<void>;
@@ -217,6 +218,9 @@ export default class ObsidianPilotPlugin extends Plugin {
           try {
             await pluginsManager.disablePlugin!(pluginId);
             await pluginsManager.loadManifests?.();
+            if (pluginsManager.manifests?.[pluginId]) {
+              pluginsManager.manifests[pluginId].version = check.latestVersion;
+            }
             await pluginsManager.enablePlugin!(pluginId);
           } catch {
             new Notice("Please restart Obsidian to finish loading the update.");

@@ -107,12 +107,13 @@ export async function checkForPluginUpdate(
 
 async function inflateRaw(compressed: Uint8Array): Promise<ArrayBuffer> {
   const ds = new DecompressionStream("deflate-raw");
+  const outPromise = new Response(ds.readable).arrayBuffer();
   const writer = ds.writable.getWriter();
   const copy = new Uint8Array(compressed.byteLength);
   copy.set(compressed);
   await writer.write(copy);
   await writer.close();
-  return new Response(ds.readable).arrayBuffer();
+  return outPromise;
 }
 
 export async function extractPluginFilesFromZip(
