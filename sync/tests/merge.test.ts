@@ -54,4 +54,31 @@ describe("threeWayMerge", () => {
     expect(res.hasConflict).toBe(false);
     expect(res.mergedText).toBe("A\nB2");
   });
+
+  it("ignores CRLF vs LF differences without flagging a conflict", () => {
+    const base = "Line 1\nLine 2";
+    const local = "Line 1\r\nLine 2";
+    const remote = "Line 1\nLine 2";
+    const res = threeWayMerge(base, local, remote);
+    expect(res.hasConflict).toBe(false);
+    expect(res.mergedText).toBe("Line 1\nLine 2");
+  });
+
+  it("only marks differing middle lines when merging without a common base", () => {
+    const local = "Header\nLocal middle\nFooter";
+    const remote = "Header\nRemote middle\nFooter";
+    const res = threeWayMerge("", local, remote, "PC", "Android");
+    expect(res.hasConflict).toBe(true);
+    expect(res.mergedText).toBe(
+      [
+        "Header",
+        "<<<<<<< PC",
+        "Local middle",
+        "=======",
+        "Remote middle",
+        ">>>>>>> Android",
+        "Footer",
+      ].join("\n")
+    );
+  });
 });

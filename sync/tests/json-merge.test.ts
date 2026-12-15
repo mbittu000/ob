@@ -40,4 +40,23 @@ describe("tryMergeJson", () => {
     expect(res.handled).toBe(true);
     expect(res.hasConflict).toBe(true);
   });
+
+  it("recursively merges non-overlapping nested JSON object keys", () => {
+    const base = JSON.stringify({
+      settings: { fontSize: 16, spellcheck: true, nested: { a: 1, b: 2 } },
+    });
+    const local = JSON.stringify({
+      settings: { fontSize: 18, spellcheck: true, nested: { a: 10, b: 2 } },
+    });
+    const remote = JSON.stringify({
+      settings: { fontSize: 16, spellcheck: false, nested: { a: 1, b: 20 } },
+    });
+
+    const res = tryMergeJson(base, local, remote);
+    expect(res.handled).toBe(true);
+    expect(res.hasConflict).toBe(false);
+    expect(JSON.parse(res.mergedText)).toEqual({
+      settings: { fontSize: 18, spellcheck: false, nested: { a: 10, b: 20 } },
+    });
+  });
 });

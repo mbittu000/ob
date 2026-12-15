@@ -243,7 +243,7 @@ export class GitHubSyncSettingTab extends PluginSettingTab {
     new Setting(containerEl)
       .setName("Delete local files when deleted on GitHub")
       .setDesc(
-        "Off by default so sync never deletes local files. Enable only if you want remote deletions to remove local files too."
+        "On by default so deletions sync across devices. Turn off if you want files deleted on GitHub to be kept locally."
       )
       .addToggle((toggle) =>
         toggle

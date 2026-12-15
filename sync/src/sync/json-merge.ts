@@ -31,47 +31,17 @@ export function tryMergeJson(
     };
   }
 
-  // Case 2: Plain JSON objects -> 3-way key-level merge
+  // Case 2: Plain JSON objects -> recursive 3-way key-level merge
   if (isPlainObject(localVal) && isPlainObject(remoteVal)) {
     const baseParsed = baseText.trim() ? safeJsonParse(baseText) : {};
     const baseObj = isPlainObject(baseParsed) ? baseParsed : {};
 
-    const allKeys = new Set([
-      ...Object.keys(baseObj),
-      ...Object.keys(localVal),
-      ...Object.keys(remoteVal),
-    ]);
-
-    const mergedObj: Record<string, unknown> = {};
-    let hasConflict = false;
-
-    for (const key of allKeys) {
-      const hasBase = Object.prototype.hasOwnProperty.call(baseObj, key);
-      const hasLocal = Object.prototype.hasOwnProperty.call(localVal, key);
-      const hasRemote = Object.prototype.hasOwnProperty.call(remoteVal, key);
-
-      const bStr = hasBase ? JSON.stringify(baseObj[key]) : undefined;
-      const lStr = hasLocal ? JSON.stringify(localVal[key]) : undefined;
-      const rStr = hasRemote ? JSON.stringify(remoteVal[key]) : undefined;
-
-      if (lStr === rStr) {
-        if (hasLocal) mergedObj[key] = localVal[key];
-      } else if (lStr === bStr) {
-        if (hasRemote) mergedObj[key] = remoteVal[key];
-      } else if (rStr === bStr) {
-        if (hasLocal) mergedObj[key] = localVal[key];
-      } else {
-        // Both modified the same key to different values
-        hasConflict = true;
-        break;
-      }
-    }
-
-    if (!hasConflict) {
+    const result = mergePlainObjects(baseObj, localVal, remoteVal);
+    if (!result.hasConflict) {
       return {
         handled: true,
         hasConflict: false,
-        mergedText: JSON.stringify(mergedObj, null, 2) + "\n",
+        mergedText: JSON.stringify(result.merged, null, 2) + "\n",
       };
     }
 
@@ -79,6 +49,62 @@ export function tryMergeJson(
   }
 
   return { handled: true, hasConflict: true, mergedText: "" };
+}
+
+function mergePlainObjects(
+  baseObj: Record<string, unknown>,
+  localObj: Record<string, unknown>,
+  remoteObj: Record<string, unknown>
+): { merged: Record<string, unknown>; hasConflict: boolean } {
+  const allKeys = new Set([
+    ...Object.keys(baseObj),
+    ...Object.keys(localObj),
+    ...Object.keys(remoteObj),
+  ]);
+
+  const merged: Record<string, unknown> = {};
+
+  for (const key of allKeys) {
+    const hasBase = Object.prototype.hasOwnProperty.call(baseObj, key);
+    const hasLocal = Object.prototype.hasOwnProperty.call(localObj, key);
+    const hasRemote = Object.prototype.hasOwnProperty.call(remoteObj, key);
+
+    const bStr = hasBase ? JSON.stringify(baseObj[key]) : undefined;
+    const lStr = hasLocal ? JSON.stringify(localObj[key]) : undefined;
+    const rStr = hasRemote ? JSON.stringify(remoteObj[key]) : undefined;
+
+    if (lStr === rStr) {
+      if (hasLocal) merged[key] = localObj[key];
+    } else if (lStr === bStr) {
+      if (hasRemote) merged[key] = remoteObj[key];
+    } else if (rStr === bStr) {
+      if (hasLocal) merged[key] = localObj[key];
+    } else if (
+      hasLocal &&
+      hasRemote &&
+      isPlainObject(localObj[key]) &&
+      isPlainObject(remoteObj[key])
+    ) {
+      const subBase =
+        hasBase && isPlainObject(baseObj[key])
+          ? (baseObj[key] as Record<string, unknown>)
+          : {};
+      const sub = mergePlainObjects(
+        subBase,
+        localObj[key] as Record<string, unknown>,
+        remoteObj[key] as Record<string, unknown>
+      );
+      if (sub.hasConflict) {
+        return { merged: {}, hasConflict: true };
+      }
+      merged[key] = sub.merged;
+    } else {
+      // Both modified the same leaf key to different values
+      return { merged: {}, hasConflict: true };
+    }
+  }
+
+  return { merged, hasConflict: false };
 }
 
 const PARSE_ERROR = Symbol("PARSE_ERROR");

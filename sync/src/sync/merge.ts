@@ -22,19 +22,57 @@ export function threeWayMerge(
   localLabel = "LOCAL",
   remoteLabel = "REMOTE"
 ): MergeResult {
-  if (localText === remoteText) {
-    return { mergedText: localText, hasConflict: false };
+  const normBase = baseText.replace(/\r\n/g, "\n");
+  const normLocal = localText.replace(/\r\n/g, "\n");
+  const normRemote = remoteText.replace(/\r\n/g, "\n");
+
+  if (normLocal === normRemote) {
+    return { mergedText: normLocal, hasConflict: false };
   }
-  if (localText === baseText) {
-    return { mergedText: remoteText, hasConflict: false };
+  if (normLocal === normBase) {
+    return { mergedText: normRemote, hasConflict: false };
   }
-  if (remoteText === baseText) {
-    return { mergedText: localText, hasConflict: false };
+  if (normRemote === normBase) {
+    return { mergedText: normLocal, hasConflict: false };
   }
 
-  const baseLines = splitLines(baseText);
-  const localLines = splitLines(localText);
-  const remoteLines = splitLines(remoteText);
+  const baseLines = splitLines(normBase);
+  const localLines = splitLines(normLocal);
+  const remoteLines = splitLines(normRemote);
+
+  // Without a common base, trim matching prefix/suffix lines so only the
+  // differing section conflicts instead of duplicating the entire file.
+  if (normBase === "" && normLocal !== "" && normRemote !== "") {
+    let prefix = 0;
+    while (
+      prefix < localLines.length &&
+      prefix < remoteLines.length &&
+      localLines[prefix] === remoteLines[prefix]
+    ) {
+      prefix++;
+    }
+    let localEnd = localLines.length;
+    let remoteEnd = remoteLines.length;
+    while (
+      localEnd > prefix &&
+      remoteEnd > prefix &&
+      localLines[localEnd - 1] === remoteLines[remoteEnd - 1]
+    ) {
+      localEnd--;
+      remoteEnd--;
+    }
+
+    const output: string[] = [
+      ...localLines.slice(0, prefix),
+      `<<<<<<< ${localLabel}`,
+      ...localLines.slice(prefix, localEnd),
+      "=======",
+      ...remoteLines.slice(prefix, remoteEnd),
+      `>>>>>>> ${remoteLabel}`,
+      ...localLines.slice(localEnd),
+    ];
+    return { mergedText: output.join("\n"), hasConflict: true };
+  }
 
   const localHunks = computeEditHunks(baseLines, localLines);
   const remoteHunks = computeEditHunks(baseLines, remoteLines);

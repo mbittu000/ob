@@ -5,6 +5,9 @@ import {
   downloadPluginFiles,
 } from "./github/updater";
 import { SyncEngine } from "./sync/engine";
+import { ensureParentDirs, toArrayBuffer } from "./sync/vault-scanner";
+import { utf8Decode, utf8Encode } from "./utils/hash";
+import { isDeviceOffline, isOfflineOrNetworkError } from "./utils/network";
 import {
   DEFAULT_SETTINGS,
   EMPTY_MANIFEST,
@@ -34,10 +37,11 @@ export default class GitHubVaultSyncPlugin extends Plugin {
   private statusTextEl: HTMLElement | null = null;
   private intervalTimerId: number | null = null;
   private debounceTimerId: number | null = null;
+  private pendingOfflineSync = false;
 
   async onload(): Promise<void> {
     await this.loadSettings();
-    this.loadManifestState();
+    await this.loadManifestState();
 
     this.client = new GitHubClient(() => this.getTokenFromSecretStorage());
     this.engine = new SyncEngine(
@@ -130,6 +134,24 @@ export default class GitHubVaultSyncPlugin extends Plugin {
     this.registerEvent(this.app.vault.on("rename", onVaultChange));
 
     this.resetTimers();
+
+    // Auto-sync when connectivity returns after offline edits
+    if (typeof window !== "undefined") {
+      this.registerDomEvent(window, "offline", () => {
+        this.updateStatusBar("idle", "Offline");
+      });
+      this.registerDomEvent(window, "online", () => {
+        if (
+          this.pendingOfflineSync &&
+          this.isConfigured() &&
+          !this.engine.running &&
+          this.debounceTimerId === null
+        ) {
+          this.pendingOfflineSync = false;
+          void this.triggerSync("bidirectional", false);
+        }
+      });
+    }
 
     // Sync on Obsidian open
     this.app.workspace.onLayoutReady(() => {
@@ -224,13 +246,34 @@ export default class GitHubVaultSyncPlugin extends Plugin {
     }
   }
 
-  private loadManifestState(): void {
+  private getStateFilePath(): string {
+    const pluginDir = this.manifest.dir ?? ".obsidian/plugins/onsync";
+    return `${pluginDir}/sync-state.json`;
+  }
+
+  private async loadManifestState(): Promise<void> {
+    const statePath = this.getStateFilePath();
+    try {
+      if (await this.app.vault.adapter.exists(statePath)) {
+        const buf = await this.app.vault.adapter.readBinary(statePath);
+        const raw = utf8Decode(new Uint8Array(buf));
+        const parsed = JSON.parse(raw) as SyncManifest;
+        if (parsed && typeof parsed === "object" && parsed.files) {
+          this.manifestState = parsed;
+          return;
+        }
+      }
+    } catch {
+      // Fall through to legacy localStorage migration
+    }
+
     try {
       const raw = this.readDeviceStorage(MANIFEST_STORAGE_KEY);
       if (typeof raw === "string" && raw.length > 0) {
         const parsed = JSON.parse(raw) as SyncManifest;
         if (parsed && typeof parsed === "object" && parsed.files) {
           this.manifestState = parsed;
+          await this.saveManifestState();
           return;
         }
       }
@@ -240,11 +283,19 @@ export default class GitHubVaultSyncPlugin extends Plugin {
     this.manifestState = { ...EMPTY_MANIFEST, files: {} };
   }
 
-  private saveManifestState(): void {
-    this.writeDeviceStorage(
-      MANIFEST_STORAGE_KEY,
-      JSON.stringify(this.manifestState)
-    );
+  private async saveManifestState(): Promise<void> {
+    const statePath = this.getStateFilePath();
+    const json = JSON.stringify(this.manifestState);
+    try {
+      await ensureParentDirs(this.app.vault.adapter, statePath);
+      await this.app.vault.adapter.writeBinary(
+        statePath,
+        toArrayBuffer(utf8Encode(json))
+      );
+    } catch {
+      // Fallback to localStorage if file write fails
+      this.writeDeviceStorage(MANIFEST_STORAGE_KEY, json);
+    }
   }
 
   resetTimers(): void {
@@ -252,7 +303,11 @@ export default class GitHubVaultSyncPlugin extends Plugin {
     if (this.settings.autoSyncIntervalMinutes > 0) {
       const ms = this.settings.autoSyncIntervalMinutes * 60 * 1000;
       this.intervalTimerId = window.setInterval(() => {
-        if (this.isConfigured() && !this.engine.running) {
+        if (
+          this.isConfigured() &&
+          !this.engine.running &&
+          this.debounceTimerId === null
+        ) {
           void this.triggerSync("bidirectional", false);
         }
       }, ms);
@@ -278,6 +333,11 @@ export default class GitHubVaultSyncPlugin extends Plugin {
     }
     this.debounceTimerId = window.setTimeout(() => {
       this.debounceTimerId = null;
+      if (isDeviceOffline()) {
+        this.pendingOfflineSync = true;
+        this.updateStatusBar("idle", "Offline");
+        return;
+      }
       if (!this.engine.running) {
         void this.triggerSync("bidirectional", false);
       }
@@ -299,6 +359,15 @@ export default class GitHubVaultSyncPlugin extends Plugin {
       return;
     }
 
+    if (isDeviceOffline()) {
+      this.pendingOfflineSync = true;
+      this.updateStatusBar("idle", "Offline");
+      if (showNotice) {
+        new Notice("onsync: Offline — changes will sync when back online.");
+      }
+      return;
+    }
+
     this.updateStatusBar("syncing", "Syncing...");
     this.lastError = null;
 
@@ -309,7 +378,8 @@ export default class GitHubVaultSyncPlugin extends Plugin {
         mode
       );
       this.manifestState = updatedManifest;
-      this.saveManifestState();
+      await this.saveManifestState();
+      this.pendingOfflineSync = false;
 
       const totalChanges =
         summary.pulled +
@@ -344,16 +414,83 @@ export default class GitHubVaultSyncPlugin extends Plugin {
       }
 
       if (summary.pluginCodeChanged) {
-        new Notice(
-          "Plugin files were updated from GitHub. Reload Obsidian to apply plugin code changes.",
-          8000
-        );
+        await this.reloadUpdatedPlugins(summary.updatedPluginIds);
       }
     } catch (err) {
+      if (isOfflineOrNetworkError(err)) {
+        this.pendingOfflineSync = true;
+        this.updateStatusBar("idle", "Offline");
+        if (showNotice) {
+          new Notice(
+            "onsync: Offline — could not reach GitHub. Will sync when online."
+          );
+        }
+        return;
+      }
       const msg = err instanceof Error ? err.message : String(err);
       this.lastError = msg;
       this.updateStatusBar("error", "Sync error");
       new Notice(`GitHub Sync failed: ${msg}`, 8000);
+    }
+  }
+
+  private async reloadUpdatedPlugins(updatedPluginIds: string[]): Promise<void> {
+    const pluginsManager = (
+      this.app as unknown as {
+        plugins?: {
+          enabledPlugins?: Set<string>;
+          disablePlugin?: (id: string) => Promise<void>;
+          enablePlugin?: (id: string) => Promise<void>;
+        };
+      }
+    ).plugins;
+
+    if (
+      !pluginsManager ||
+      typeof pluginsManager.disablePlugin !== "function" ||
+      typeof pluginsManager.enablePlugin !== "function"
+    ) {
+      new Notice(
+        "Plugin files were updated from GitHub. Reload Obsidian to apply plugin code changes.",
+        8000
+      );
+      return;
+    }
+
+    const selfId = this.manifest.id;
+    const otherIds = updatedPluginIds.filter((id) => id !== selfId);
+    const reloaded: string[] = [];
+
+    for (const id of otherIds) {
+      if (pluginsManager.enabledPlugins && !pluginsManager.enabledPlugins.has(id)) {
+        continue;
+      }
+      try {
+        await pluginsManager.disablePlugin(id);
+        await pluginsManager.enablePlugin(id);
+        reloaded.push(id);
+      } catch {
+        // Ignore individual plugin reload errors
+      }
+    }
+
+    if (updatedPluginIds.includes(selfId)) {
+      new Notice("onsync updated from GitHub! Reloading plugin...", 5000);
+      window.setTimeout(async () => {
+        try {
+          await pluginsManager.disablePlugin!(selfId);
+          await pluginsManager.enablePlugin!(selfId);
+        } catch {
+          new Notice("Please restart Obsidian to finish loading the onsync update.");
+        }
+      }, 250);
+    } else if (reloaded.length > 0) {
+      new Notice(`Updated & reloaded plugin(s): ${reloaded.join(", ")}`, 6000);
+    } else {
+      new Notice(
+        "Plugin files were updated from GitHub. Reload Obsidian to apply plugin code changes.",
+        8000
+      );
     }
   }
 
