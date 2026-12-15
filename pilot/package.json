@@ -1,6 +1,6 @@
 {
   "name": "go-pilot",
-  "version": "2.2.0",
+  "version": "2.2.2",
   "description": "Lightweight cross-platform AI Agent assistant inside Obsidian with Copilot-style UI, streaming, diff preview, hidden-folder chat history, and plugin bridge.",
   "main": "main.js",
   "scripts": {

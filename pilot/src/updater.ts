@@ -65,13 +65,15 @@ export async function checkForPluginUpdate(
         const zipAsset = (release.assets ?? []).find((a) => a.name === ZIP_ASSET_NAME);
         if (zipAsset) {
           const latestVersion = tag.replace(/^(pilot-)?v?/i, "") || currentVersion;
-          return {
-            hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
-            currentVersion,
-            latestVersion,
-            source: "release",
-            zipUrl: zipAsset.browser_download_url
-          };
+          if (compareSemver(latestVersion, currentVersion) > 0) {
+            return {
+              hasUpdate: true,
+              currentVersion,
+              latestVersion,
+              source: "release",
+              zipUrl: zipAsset.browser_download_url
+            };
+          }
         }
       }
     }

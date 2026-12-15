@@ -1,7 +1,7 @@
 {
   "id": "onsync",
   "name": "onsync",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "minAppVersion": "1.5.0",
   "description": "Sync notes, templates, attachments, plugins, themes, snippets, and settings across PC and Android via GitHub REST API.",
   "author": "User",

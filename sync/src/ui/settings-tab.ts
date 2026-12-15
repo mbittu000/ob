@@ -309,6 +309,7 @@ export class GitHubSyncSettingTab extends PluginSettingTab {
             btn.setButtonText("Checking...");
             try {
               await this.plugin.checkAndInstallUpdate(false);
+              this.display();
             } finally {
               btn.setDisabled(false);
               btn.setButtonText("Check & update");

@@ -73,9 +73,14 @@ export async function checkForPluginUpdate(
         const mainAsset = assets.find((a) => a.name === "main.js");
         const stylesAsset = assets.find((a) => a.name === "styles.css");
 
-        if (manifestAsset && mainAsset && stylesAsset) {
+        if (
+          manifestAsset &&
+          mainAsset &&
+          stylesAsset &&
+          compareSemver(latestVersion, currentVersion) > 0
+        ) {
           return {
-            hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
+            hasUpdate: true,
             currentVersion,
             latestVersion,
             source: "release",
@@ -88,9 +93,9 @@ export async function checkForPluginUpdate(
         }
 
         const zipAsset = assets.find((a) => a.name === ZIP_ASSET_NAME);
-        if (zipAsset) {
+        if (zipAsset && compareSemver(latestVersion, currentVersion) > 0) {
           return {
-            hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
+            hasUpdate: true,
             currentVersion,
             latestVersion,
             source: "release",

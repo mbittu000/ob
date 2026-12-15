@@ -193,11 +193,14 @@ export default class ObsidianPilotPlugin extends Plugin {
         adapter.writeBinary(`${pluginDir}/styles.css`, files.stylesCss)
       ]);
 
+      this.manifest.version = check.latestVersion;
+
       new Notice(`Go Pilot updated to v${check.latestVersion}! Reloading plugin...`, 6000);
 
       const pluginsManager = (
         this.app as unknown as {
           plugins?: {
+            loadManifests?: () => Promise<void>;
             disablePlugin?: (id: string) => Promise<void>;
             enablePlugin?: (id: string) => Promise<void>;
           };
@@ -213,6 +216,7 @@ export default class ObsidianPilotPlugin extends Plugin {
         window.setTimeout(async () => {
           try {
             await pluginsManager.disablePlugin!(pluginId);
+            await pluginsManager.loadManifests?.();
             await pluginsManager.enablePlugin!(pluginId);
           } catch {
             new Notice("Please restart Obsidian to finish loading the update.");

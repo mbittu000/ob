@@ -173,7 +173,7 @@ export class SettingsView {
 
     container.createEl("h3", { text: "Plugin Updates" });
 
-    new Setting(container)
+    const updateSetting = new Setting(container)
       .setName(`Update Go Pilot (current: v${this.plugin.manifest.version})`)
       .setDesc(
         `Check github.com/${UPDATE_REPO} for a newer version and install it automatically without manual unzipping.`
@@ -187,6 +187,7 @@ export class SettingsView {
             btn.setButtonText("Checking...");
             try {
               await this.plugin.checkAndInstallUpdate(false);
+              updateSetting.setName(`Update Go Pilot (current: v${this.plugin.manifest.version})`);
             } finally {
               btn.setDisabled(false);
               btn.setButtonText("Check & update");

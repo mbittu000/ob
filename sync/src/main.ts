@@ -439,6 +439,7 @@ export default class GitHubVaultSyncPlugin extends Plugin {
       this.app as unknown as {
         plugins?: {
           enabledPlugins?: Set<string>;
+          loadManifests?: () => Promise<void>;
           disablePlugin?: (id: string) => Promise<void>;
           enablePlugin?: (id: string) => Promise<void>;
         };
@@ -467,6 +468,7 @@ export default class GitHubVaultSyncPlugin extends Plugin {
       }
       try {
         await pluginsManager.disablePlugin(id);
+        await pluginsManager.loadManifests?.();
         await pluginsManager.enablePlugin(id);
         reloaded.push(id);
       } catch {
@@ -479,6 +481,7 @@ export default class GitHubVaultSyncPlugin extends Plugin {
       window.setTimeout(async () => {
         try {
           await pluginsManager.disablePlugin!(selfId);
+          await pluginsManager.loadManifests?.();
           await pluginsManager.enablePlugin!(selfId);
         } catch {
           new Notice("Please restart Obsidian to finish loading the onsync update.");
@@ -565,6 +568,8 @@ export default class GitHubVaultSyncPlugin extends Plugin {
         adapter.writeBinary(`${pluginDir}/styles.css`, files.stylesCss),
       ]);
 
+      this.manifest.version = check.latestVersion;
+
       new Notice(
         `onsync updated to v${check.latestVersion}! Reloading plugin...`,
         6000
@@ -573,6 +578,7 @@ export default class GitHubVaultSyncPlugin extends Plugin {
       const pluginsManager = (
         this.app as unknown as {
           plugins?: {
+            loadManifests?: () => Promise<void>;
             disablePlugin?: (id: string) => Promise<void>;
             enablePlugin?: (id: string) => Promise<void>;
           };
@@ -588,6 +594,7 @@ export default class GitHubVaultSyncPlugin extends Plugin {
         window.setTimeout(async () => {
           try {
             await pluginsManager.disablePlugin!(pluginId);
+            await pluginsManager.loadManifests?.();
             await pluginsManager.enablePlugin!(pluginId);
           } catch {
             new Notice("Please restart Obsidian to finish loading the update.");

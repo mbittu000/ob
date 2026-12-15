@@ -1,7 +1,7 @@
 {
   "id": "obsidian-pilot",
   "name": "Go Pilot",
-  "version": "2.2.0",
+  "version": "2.2.2",
   "minAppVersion": "1.5.0",
   "description": "AI Agent assistant for Obsidian: read, edit, organize notes, create templates, run .md skills, and utilize other plugins on Phone and PC.",
   "author": "Go Pilot",
